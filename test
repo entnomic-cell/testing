@@ -1,0 +1,1643 @@
+# =============================================================================
+#   CLD T2 Anti-Cheat Scanner v2.0 – FINAL with Discord reporting
+#   Your original script + suspicious findings sent to Discord only when detected
+# =============================================================================
+
+$IsAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $IsAdmin) {
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YG7ilZTilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZDilZc='))) -ForegroundColor Red
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWRIOKaoCBBRE1JTklTVFJBVE9SIFBSSVZJTEVHRVMgUkVRVUlSRUQg4pWR'))) -ForegroundColor Red
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWa4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWd'))) -ForegroundColor Red
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YG4g4oaSIFBsZWFzZSBydW4gUG93ZXJTaGVsbCBhcyBBZG1pbmlzdHJhdG9yIGFuZCB0cnkgYWdhaW4uYG4='))) -ForegroundColor Yellow
+    Pause
+    exit 1
+}
+
+# ────────────────────────────────────────────────
+#   PASTE YOUR **NEW** WEBHOOK HERE (delete the old one in Discord first!)
+# ────────────────────────────────────────────────
+$discordWebhook = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvMTQ2NDc1MDg0MDI1NzcxMjMzMi9wMEhXUkMxcFFrSHY0aUxWb3FxN2V4WE9kVjZ2a016YTRBUnFUdTM0U2pHYjd3VkZvTlFlbjNHQjNuS2RhUW5VUTB5ag==')))
+
+# Only send report if something suspicious is actually found
+$sendToDiscord = $true
+
+# Collects all suspicious items for Discord report
+$suspiciousFindings = [System.Collections.Generic.List[PSObject]]::new()
+
+# Add basic machine/user info (first entry)
+$suspiciousFindings.Add([PSCustomObject]@{
+    Type      = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q29udGV4dA==')))
+    Timestamp = Get-Date -Format ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('eXl5eS1NTS1kZCBISDptbTpzcw==')))
+    PC        = $env:COMPUTERNAME
+    User      = $env:USERNAME
+    Score     = $null   # filled at end
+})
+
+function Write-ColoredLine {
+    param (
+        [string]$Text,
+        [ConsoleColor]$Color = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V2hpdGU=')))
+    )
+    $oldColor = $Host.UI.RawUI.ForegroundColor
+    $Host.UI.RawUI.ForegroundColor = $Color
+    Write-Host $Text
+    $Host.UI.RawUI.ForegroundColor = $oldColor
+}
+
+function Wait-ForEnter {
+    param([string]$Message = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWU='))))
+    Write-Host ''
+    Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKWuiA='))) + $Message) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q3lhbg==')))
+    while (-not [System.Console]::KeyAvailable -or [System.Console]::ReadKey($true).Key -ne ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RW50ZXI=')))) {
+        Start-Sleep -Milliseconds 50
+    }
+}
+
+function Show-CustomLoadingBar {
+    $symbols = @(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qCL'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qCZ'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qC5'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qC4'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qC8'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qC0'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qCm'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qCn'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qCH'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4qCP'))))
+    $i = 0
+    Write-Host ''
+    for ($p = 0; $p -le 100; $p += 5) {
+        $filled = [math]::Floor($p / 2.5)
+        $empty = 40 - $filled
+        $bar = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4paI'))) * $filled + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4paR'))) * $empty
+        $percentage = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ezAsM30='))) -f $p
+        Write-Host -NoNewline (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YHIgWw=='))) + $bar + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XSA='))) + $percentage + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('JSA='))) + $($symbols[$i % $symbols.Length])) -ForegroundColor Cyan
+        Start-Sleep -Milliseconds 50
+        $i++
+    }
+    Write-Host ''
+    Write-Host ''
+}
+
+function Write-BoxedHeader {
+    param([string]$Title, [string]$Subtitle = '')
+    $width = 64
+    $titlePadding = [math]::Floor(($width - $Title.Length - 2) / 2)
+    $titleLine = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IA=='))) * $titlePadding + $Title + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IA=='))) * ($width - $titlePadding - $Title.Length - 2)
+    Write-Host ''
+    Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWU'))) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWQ'))) * ($width - 2) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWX')))) Cyan
+    Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWR'))) + $titleLine + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWR')))) Cyan
+    if ($Subtitle) {
+        $subtitlePadding = [math]::Floor(($width - $Subtitle.Length - 2) / 2)
+        $subtitleLine = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IA=='))) * $subtitlePadding + $Subtitle + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IA=='))) * ($width - $subtitlePadding - $Subtitle.Length - 2)
+        Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWR'))) + $subtitleLine + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWR')))) DarkCyan
+    }
+    Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWa'))) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWQ'))) * ($width - 2) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pWd')))) Cyan
+    Write-Host ''
+}
+
+function Write-Section {
+    param([string]$Title, [string[]]$Lines)
+    Write-Host ''
+    Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUjOKUgCA='))) + $Title) DarkGray
+    foreach ($line in $Lines) {
+        if ($line -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M=')))) {
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pyTIA=='))) + $($line -replace '^SUCCESS: ', '')) Green
+        }
+        elseif ($line -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XkZBSUxVUkU=')))) {
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pyXIA=='))) + $($line -replace '^FAILURE: ', '')) Red
+        }
+        elseif ($line -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XldBUk5JTkc=')))) {
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIA=='))) + $($line -replace '^WARNING: ', '')) Yellow
+        }
+        elseif ($line -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlxzKuKGkiBTVVNQSUNJT1VT')))) {
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-ColoredLine $line Red
+        }
+        elseif ($line -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlxzKuKGkg==')))) {
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-ColoredLine $line DarkYellow
+        }
+        elseif ($line -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlxzKihLZXk6fE1hdGNoZWQ6fFZhbHVlOik=')))) {
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-ColoredLine $line DarkRed
+        }
+        else {
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-ColoredLine $line White
+        }
+    }
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUlOKUgA=='))) DarkGray
+}
+
+function Write-StepResult {
+    param([int]$Success, [int]$Total, [int]$StepNumber)
+    $rate = if ($Total -gt 0) { [math]::Round(($Success / $Total) * 100, 0) } else { 100 }
+    $color = if ($rate -eq 100) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('R3JlZW4='))) } elseif ($rate -ge 80) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WWVsbG93'))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmVk'))) }
+    $icon = if ($rate -eq 100) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pyT'))) } elseif ($rate -ge 80) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqg'))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pyX'))) }
+    Write-Host ''
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) -ForegroundColor DarkGray
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IA=='))) -NoNewline
+    Write-Host ($icon + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFN0ZXAg'))) + $StepNumber + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFJlc3VsdDog')))) -NoNewline -ForegroundColor $color
+    Write-Host ($rate + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('JSA=')))) -NoNewline -ForegroundColor $color
+    Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KA=='))) + $Success + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Lw=='))) + $Total + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGNoZWNrcyBwYXNzZWQp')))) -ForegroundColor Gray
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) -ForegroundColor DarkGray
+}
+
+$logFile = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcVG9vbHNDTERcZmlsZV9sb2cudHh0')))
+
+function Start-FileWatcher {
+    try {
+        $watcher = New-Object System.IO.FileSystemWatcher
+        $watcher.Path = (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcIg0KICAgICAgICA='))) + $watcher + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('LkluY2x1ZGVTdWJkaXJlY3RvcmllcyA9IA=='))) + $true + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('DQogICAgICAgIA=='))) + $watcher + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('LkVuYWJsZVJhaXNpbmdFdmVudHMgPSA='))) + $true + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('DQogICAgICAgIA=='))) + $watcher + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Lk5vdGlmeUZpbHRlciA9IFtTeXN0ZW0uSU8uTm90aWZ5RmlsdGVyc106OkZpbGVOYW1lIC1ib3IgW1N5c3RlbS5JTy5Ob3RpZnlGaWx0ZXJzXTo6TGFzdEFjY2Vzcw0KICAgICAgICA='))) + $wshell + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ID0gTmV3LU9iamVjdCAtQ29tT2JqZWN0IFdTY3JpcHQuU2hlbGwNCiAgICAgICAg'))) + $action + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ID0gew0KICAgICAgICAgICAg'))) + $path + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ID0g'))) + $Event + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('LlNvdXJjZUV2ZW50QXJncy5GdWxsUGF0aA0KICAgICAgICAgICAg'))) + $time + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ID0gR2V0LURhdGUgLUZvcm1hdCA='))))yyyy-MM-dd HH:mm:ss"
+            Add-Content -Path $logFile -Value (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ww=='))) + $time + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XSBPcGVuZWQ6IA=='))) + $path) -ErrorAction SilentlyContinue
+            $wshell.Popup((([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VGhpcyBhcHBsaWNhdGlvbiB3YXMgb3BlbmVkOiA='))) + $path), 5, ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RmlsZSBBY2Nlc3M='))), 64)
+        }
+        Register-ObjectEvent -InputObject $watcher -EventName Created -SourceIdentifier FileCreated -Action $action
+        Register-ObjectEvent -InputObject $watcher -EventName Changed -SourceIdentifier FileChanged -Action $action
+    } catch {
+        Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKaoCBGaWxlIHdhdGNoZXIgc2V0dXAgZmFpbGVkLg=='))) Yellow
+    }
+}
+
+Clear-Host
+Write-Host ''
+Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ICDilojilojilojilojilojilojilZfilojilojilZcgICAgIOKWiOKWiOKWiOKWiOKWiOKWiOKVlyAgICAg4paI4paI4paI4paI4paI4paI4paI4paI4pWX4paI4paI4paI4paI4paI4paI4pWXICAgICDilojilojilojilojilojilojilZcgIOKWiOKWiOKWiOKWiOKWiOKWiOKVlyDilojilojilZcgICAgIOKWiOKWiOKVlyDilojilojilojilojilojilojilZfilojilojilZcgICDilojilojilZc='))) -ForegroundColor Red
+Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKWiOKWiOKVlOKVkOKVkOKVkOKVkOKVneKWiOKWiOKVkSAgICAg4paI4paI4pWU4pWQ4pWQ4paI4paI4pWXICAgIOKVmuKVkOKVkOKWiOKWiOKVlOKVkOKVkOKVneKVmuKVkOKVkOKVkOKVkOKWiOKWiOKVlyAgICDilojilojilZTilZDilZDilojilojilZfilojilojilZTilZDilZDilZDilojilojilZfilojilojilZEgICAgIOKWiOKWiOKVkeKWiOKWiOKVlOKVkOKVkOKVkOKVkOKVneKVmuKWiOKWiOKVlyDilojilojilZTilZ0='))) -ForegroundColor Red
+Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKWiOKWiOKVkSAgICAg4paI4paI4pWRICAgICDilojilojilZEgIOKWiOKWiOKVkSAgICAgICDilojilojilZEgICAg4paI4paI4paI4paI4paI4pWU4pWdICAgIOKWiOKWiOKWiOKWiOKWiOKWiOKVlOKVneKWiOKWiOKVkSAgIOKWiOKWiOKVkeKWiOKWiOKVkSAgICAg4paI4paI4pWR4paI4paI4pWRICAgICAg4pWa4paI4paI4paI4paI4pWU4pWdIA=='))) -ForegroundColor Red
+Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKWiOKWiOKVkSAgICAg4paI4paI4pWRICAgICDilojilojilZEgIOKWiOKWiOKVkSAgICAgICDilojilojilZEgICDilojilojilZTilZDilZDilZDilZ0gICAgIOKWiOKWiOKVlOKVkOKVkOKVkOKVnSDilojilojilZEgICDilojilojilZHilojilojilZEgICAgIOKWiOKWiOKVkeKWiOKWiOKVkSAgICAgICDilZrilojilojilZTilZ0gIA=='))) -ForegroundColor Red
+Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVmuKWiOKWiOKWiOKWiOKWiOKWiOKVl+KWiOKWiOKWiOKWiOKWiOKWiOKWiOKVl+KWiOKWiOKWiOKWiOKWiOKWiOKVlOKVnSAgICAgICDilojilojilZEgICDilojilojilojilojilojilojilojilZcgICAg4paI4paI4pWRICAgICDilZrilojilojilojilojilojilojilZTilZ3ilojilojilojilojilojilojilojilZfilojilojilZHilZrilojilojilojilojilojilojilZcgICDilojilojilZEgICA='))) -ForegroundColor Red
+Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ICDilZrilZDilZDilZDilZDilZDilZ3ilZrilZDilZDilZDilZDilZDilZDilZ3ilZrilZDilZDilZDilZDilZDilZ0gICAgICAgIOKVmuKVkOKVnSAgIOKVmuKVkOKVkOKVkOKVkOKVkOKVkOKVnSAgICDilZrilZDilZ0gICAgICDilZrilZDilZDilZDilZDilZDilZ0g4pWa4pWQ4pWQ4pWQ4pWQ4pWQ4pWQ4pWd4pWa4pWQ4pWdIOKVmuKVkOKVkOKVkOKVkOKVkOKVnSAgIOKVmuKVkOKVnSAgIA=='))) -ForegroundColor Red
+Write-Host ''
+
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) Cyan
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IEFOVEktQ0hFQVQgU0NBTk5FUiB2Mi4w'))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGJ5IEVudG5vbWlj'))) Magenta
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) Cyan
+Write-Host ''
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IElOU1RSVUNUSU9OUzo='))) Yellow
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKAoiBDb21wbGV0ZSBhbGwgdmVyaWZpY2F0aW9uIHN0ZXBz'))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKAoiBTY2FuIHJlc3VsdHMgc2F2ZWQgdG8gQzpcVG9vbHNDTEQ='))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKAoiBBZG1pbmlzdHJhdG9yIHByaXZpbGVnZXMgcmVxdWlyZWQ='))) White
+Write-Host ''
+
+$cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($cpu -and $cpu.NumberOfCores -ge 4 -and $cpu.MaxClockSpeed -ge 2500) {
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBDUFU6IA=='))) -NoNewline -ForegroundColor Green
+    Write-Host $($cpu.Name) -ForegroundColor Gray
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFBlcmZvcm1hbmNlOiBPcHRpbWFs'))) DarkGreen
+} else {
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKaoCBDUFU6IA=='))) -NoNewline -ForegroundColor Yellow
+    Write-Host $($cpu.Name) -ForegroundColor Gray
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFBlcmZvcm1hbmNlOiBNYXkgZXhwZXJpZW5jZSBzbG93ZXIgc2NhbnM='))) DarkYellow
+}
+Write-Host ''
+
+$gpu = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -First 1
+$gpuName = $gpu.Name
+$goodGPUs = @(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UlRYIDMw'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UlRYIDQw'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UlggNjAwMA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UlggNzAwMA=='))))
+$gpuIsGood = $goodGPUs | Where-Object { $gpuName -like (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Kg=='))) + $_ + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Kg==')))) }
+if ($gpuIsGood) {
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBHUFU6IA=='))) -NoNewline -ForegroundColor Green
+    Write-Host $gpuName -ForegroundColor Gray
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFBlcmZvcm1hbmNlOiBPcHRpbWFs'))) DarkGreen
+} else {
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKaoCBHUFU6IA=='))) -NoNewline -ForegroundColor Yellow
+    Write-Host $gpuName -ForegroundColor Gray
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFBlcmZvcm1hbmNlOiBNYXkgaW1wYWN0IHByb2Nlc3Npbmc='))) DarkYellow
+}
+
+Write-Host ''
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQmVnaW4gU3lzdGVtIFNjYW4=')))
+
+Clear-Host
+New-Item -ItemType Directory -Path ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcVG9vbHNDTEQ='))) -ErrorAction SilentlyContinue | Out-Null
+Start-FileWatcher
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCAxLzk6IFNZU1RFTSBJTlRFR1JJVFk='))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VmVyaWZ5aW5nIHNlY3VyaXR5IGNvbmZpZ3VyYXRpb24uLi4=')))
+Show-CustomLoadingBar
+
+$modulesOutput = @()
+$windowsOutput = @()
+$memoryIntegrityOutput = @()
+$defenderOutput = @()
+$exclusionsOutput = @()
+$threatsOutput = @()
+$powershellSigOutput = @()
+
+$defaultModules = @(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LlBvd2VyU2hlbGwuQXJjaGl2ZQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LlBvd2VyU2hlbGwuRGlhZ25vc3RpY3M='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LlBvd2VyU2hlbGwuSG9zdA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LlBvd2VyU2hlbGwuTG9jYWxBY2NvdW50cw=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LlBvd2VyU2hlbGwuTWFuYWdlbWVudA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LlBvd2VyU2hlbGwuU2VjdXJpdHk='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LlBvd2VyU2hlbGwuVXRpbGl0eQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UGFja2FnZU1hbmFnZW1lbnQ='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UG93ZXJTaGVsbEdldA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UFNSZWFkTGluZQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UGVzdGVy'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VGhyZWFkSm9i'))))
+$protectedModule = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LlBvd2VyU2hlbGwuT3BlcmF0aW9uLlZhbGlkYXRpb24=')))
+$modulesPath = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xXaW5kb3dzUG93ZXJTaGVsbFxNb2R1bGVz')))
+$modules = Get-ChildItem $modulesPath -Directory -ErrorAction SilentlyContinue
+
+foreach ($module in $modules) {
+    $moduleName = $module.Name
+    if ($moduleName -eq $protectedModule) {
+        $modulesOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogUHJvdGVjdGVkIG1vZHVsZSB2ZXJpZmllZC4=')))
+    } elseif ($moduleName -notin $defaultModules) {
+        $modulesOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogVW5hdXRob3JpemVkIG1vZHVsZTog'))) + $moduleName)
+    }
+}
+if (-not $modulesOutput) { $modulesOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gdW5hdXRob3JpemVkIG1vZHVsZXMu'))) }
+
+$windowsOutput += if ($env:OS -eq ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V2luZG93c19OVA==')))) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogV2luZG93cyBPUyB2ZXJpZmllZC4='))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogTm9uLVdpbmRvd3MgT1MgZGV0ZWN0ZWQu'))) }
+
+try {
+    $enabled = Get-ItemPropertyValue ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU1lTVEVNXEN1cnJlbnRDb250cm9sU2V0XENvbnRyb2xcRGV2aWNlR3VhcmRcU2NlbmFyaW9zXEh5cGVydmlzb3JFbmZvcmNlZENvZGVJbnRlZ3JpdHk='))) -Name ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RW5hYmxlZA=='))) -ErrorAction Stop
+    $memoryIntegrityOutput += if ($enabled -eq 1) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTWVtb3J5IEludGVncml0eSBlbmFibGVkLg=='))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogTWVtb3J5IEludGVncml0eSBkaXNhYmxlZC4='))) }
+} catch {
+    $memoryIntegrityOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogTWVtb3J5IEludGVncml0eSBjaGVjayBmYWlsZWQu')))
+}
+
+try {
+    $defender = Get-MpComputerStatus -ErrorAction Stop
+    $defenderOutput += if ($defender.AntivirusEnabled -and $defender.RealTimeProtectionEnabled) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogV2luZG93cyBEZWZlbmRlciBhY3RpdmUu'))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogV2luZG93cyBEZWZlbmRlciBub3QgYWN0aXZlLg=='))) }
+} catch {
+    $defenderOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogRGVmZW5kZXIgc3RhdHVzIGNoZWNrIGZhaWxlZC4=')))
+}
+
+try {
+    $exclusions = (Get-MpPreference).ExclusionPath
+    if ($exclusions) {
+        $exclusionsOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogRGVmZW5kZXIgZXhjbHVzaW9ucyBkZXRlY3RlZC4=')))
+        foreach ($excl in $exclusions) {
+            $exclusionsOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiA='))) + $excl)
+            $suspiciousFindings.Add([PSCustomObject]@{
+                Type = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RGVmZW5kZXJFeGNsdXNpb24=')))
+                Path = $excl
+            })
+        }
+    } else {
+        $exclusionsOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gRGVmZW5kZXIgZXhjbHVzaW9ucy4=')))
+    }
+} catch {
+    $exclusionsOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogQ2Fubm90IGNoZWNrIGV4Y2x1c2lvbnMu')))
+}
+
+try {
+    $threats = Get-MpThreat -ErrorAction Stop
+    if ($threats.Count -eq 0) {
+        $threatsOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gYWN0aXZlIHRocmVhdHMgZGV0ZWN0ZWQu')))
+    } else {
+        $threatsOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogQWN0aXZlIHRocmVhdHMgZGV0ZWN0ZWQgKA=='))) + $($threats.Count) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IHRvdGFsKS4='))))
+        foreach ($threat in $threats) {
+            $threatsOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBUaHJlYXQ6IA=='))) + $($threat.ThreatName))
+            $threatsOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFNldmVyaXR5OiA='))) + $($threat.SeverityID) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IHwgU3RhdHVzOiA='))) + $($threat.ThreatStatusID))
+            if ($threat.Resources) {
+                foreach ($resource in $threat.Resources) {
+                    $threatsOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFBhdGg6IA=='))) + $resource)
+                    $suspiciousFindings.Add([PSCustomObject]@{
+                        Type = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RGVmZW5kZXJUaHJlYXQ=')))
+                        Threat = $threat.ThreatName
+                        Path   = $resource
+                    })
+                }
+            }
+        }
+    }
+} catch {
+    $threatsOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogQ2Fubm90IHJldHJpZXZlIHRocmVhdCBpbmZvcm1hdGlvbi4=')))
+}
+
+try {
+    $sig = Get-AuthenticodeSignature ($env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlN5c3RlbVJvb3RcU3lzdGVtMzJcV2luZG93c1Bvd2VyU2hlbGxcdjEuMFxwb3dlcnNoZWxsLmV4ZQ=='))))
+    $powershellSigOutput += if ($sig.Status -eq ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VmFsaWQ='))) -and $sig.SignerCertificate.Subject -like ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Kk1pY3Jvc29mdCBXaW5kb3dzKg==')))) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogUG93ZXJTaGVsbCBzaWduYXR1cmUgdmFsaWQu'))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogUG93ZXJTaGVsbCBzaWduYXR1cmUgaW52YWxpZC4='))) }
+} catch {
+    $powershellSigOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogUG93ZXJTaGVsbCBzaWduYXR1cmUgY2hlY2sgZmFpbGVkLg==')))
+}
+
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UG93ZXJTaGVsbCBNb2R1bGVz'))) $modulesOutput
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('T3BlcmF0aW5nIFN5c3RlbQ=='))) $windowsOutput
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWVtb3J5IEludGVncml0eQ=='))) $memoryIntegrityOutput
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V2luZG93cyBEZWZlbmRlcg=='))) $defenderOutput
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RGVmZW5kZXIgRXhjbHVzaW9ucw=='))) $exclusionsOutput
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VGhyZWF0IERldGVjdGlvbg=='))) $threatsOutput
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UG93ZXJTaGVsbCBTaWduYXR1cmU='))) $powershellSigOutput
+
+$allResults1 = $modulesOutput + $windowsOutput + $memoryIntegrityOutput + $defenderOutput + $exclusionsOutput + $threatsOutput + $powershellSigOutput
+$total1 = ($allResults1 | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XihTVUNDRVNTfEZBSUxVUkV8V0FSTklORyk='))) }).Count
+$success1 = ($allResults1 | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M='))) }).Count
+Write-StepResult -Success $success1 -Total $total1 -StepNumber 1
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWUgdG8gU3RlcCAy')))
+
+Clear-Host
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCAyLzk6IEJBTSAmIFBSRUZFVENIIEFOQUxZU0lT'))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QW5hbHl6aW5nIEJhY2tncm91bmQgQWN0aXZpdHkgTW9kZXJhdG9yIGFuZCBQcmVmZXRjaC4uLg==')))
+Show-CustomLoadingBar
+
+$bamOutput = @()
+$prefetchOutput = @()
+
+$suspiciousFiles = @(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0Y2hh'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('b2xkdWltYXRyaXg='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YXV0b2V4ZQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ymlu'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('d29ya3NwYWNl'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bW9ua2V5YWlt'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dGh1bmRlcmFpbQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dGh1bmRlcmNsaWVudA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2VsZXg='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cmVsZWFzZQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0cml4'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0Y2hhLmV4ZQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dHJpZ2dlcmJvdA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c29sYXJh'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('eGVubw=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('d2F2ZQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2xvdWR5'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dHVwaWNhbA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aG9yaXpvbg=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bXlzdA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2VsZXJ5'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('emFyb3Jh'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('anVqdQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bmV6dXJl'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RnVzaW9uSGFja3Muemlw'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cmVsZWFzZS56aXA='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ym9vdHN0cmFwcGVy'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YWltbXkuZXhl'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YWltbXk='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Rmx1eHVz'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2x1bXN5'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQ='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQuemlw'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQucmFy'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TXlzdFcuZXhl'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aXNhYmVsbGU='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ZHg5'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ZHg5d2FyZQ=='))))
+$suspiciousList = @(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aXNhYmVsbGU='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('eGVubw=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c29sYXJh'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ym9vdHN0cmFwcGVy'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ym9vdHN0cmFwcGVybmV3'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bG9hZGVy'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c2FudG93YXJl'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bXlzdHc='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c2V2ZXJl'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWFwcGVy'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dGh1bmRlcmNsaWVudA=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bW9ua2V5YWlt'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('b2xkdWltYXRyaXg='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0cml4'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0Y2hh'))))
+$watchlist = @(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Qk9PVFNUUkFQUEVSTkVXLkVYRQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Qk9PVFNUUkFQUEVSLkVYRQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WEVOTy5FWEU='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WEVOT1VJLkVYRQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U09MQVJBLkVYRQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TUFQUEVSLkVYRQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TE9BREVSLkVYRQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TUFUQ0hBLkVYRQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RVZPTFZFLkVYRQ=='))))
+$allSuspicious = $suspiciousFiles + $suspiciousList + $watchlist
+
+function Show-UISection {
+    param (
+        [string]$Title,
+        [array]$Items
+    )
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+    $xamlTemplate = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="{0}"
+        Background="#FF1E1E1E"
+        Foreground="White"
+        Width="1000" Height="700"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <TextBlock Text="{0}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0"/>
+        <ListView Name="MyListView" Margin="20,70,20,50" Background="#FF2D2D2D" Foreground="White">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Background" Value="#FF2D2D2D"/>
+                    <Setter Property="BorderBrush" Value="#FF3D3D3D"/>
+                    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{{Binding Suspicious}}" Value="Yes">
+                            <Setter Property="Foreground" Value="#FFFF8080"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{{Binding Suspicious}}" Value="No">
+                            <Setter Property="Foreground" Value="#FF90EE90"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.View>
+                <GridView>
+                    <!-- Columns will be added dynamically -->
+                </GridView>
+            </ListView.View>
+        </ListView>
+        <Button Name="CloseButton" Content="Close" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20" Width="120" Height="30" Background="#FF3D3D3D" Foreground="White" BorderBrush="#FF4D4D4D"/>
+    </Grid>
+</Window>
+'@ -f $Title
+
+    $form = [System.Windows.Markup.XamlReader]::Parse($xamlTemplate)
+
+    $listView = $form.FindName(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TXlMaXN0Vmlldw=='))))
+    $closeButton = $form.FindName(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q2xvc2VCdXR0b24='))))
+
+    $gridView = $listView.View
+
+    if ($Title -eq ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QkFNIEVudHJpZXM=')))) {
+        $col1 = New-Object System.Windows.Controls.GridViewColumn
+        $col1.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXBwbGljYXRpb24gUGF0aA==')))
+        $col1.Width = 500
+        $col1.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXBwUGF0aA==')))
+        $gridView.Columns.Add($col1)
+
+        $col2 = New-Object System.Windows.Controls.GridViewColumn
+        $col2.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGFzdCBFeGVjdXRpb24=')))
+        $col2.Width = 200
+        $col2.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGFzdFRpbWU=')))
+        $gridView.Columns.Add($col2)
+
+        $col3 = New-Object System.Windows.Controls.GridViewColumn
+        $col3.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3VzcGljaW91cw==')))
+        $col3.Width = 100
+        $col3.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3VzcGljaW91cw==')))
+        $gridView.Columns.Add($col3)
+
+        $col4 = New-Object System.Windows.Controls.GridViewColumn
+        $col4.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGFzdCBBY2Nlc3MgVGltZQ==')))
+        $col4.Width = 200
+        $col4.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGFzdEFjY2Vzc1RpbWU=')))
+        $gridView.Columns.Add($col4)
+    } else {
+        $col1 = New-Object System.Windows.Controls.GridViewColumn
+        $col1.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXBwbGljYXRpb24gTmFtZQ==')))
+        $col1.Width = 300
+        $col1.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXBwTmFtZQ==')))
+        $gridView.Columns.Add($col1)
+
+        $col2 = New-Object System.Windows.Controls.GridViewColumn
+        $col2.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGFzdCBNb2RpZmllZA==')))
+        $col2.Width = 200
+        $col2.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGFzdFRpbWU=')))
+        $gridView.Columns.Add($col2)
+
+        $col3 = New-Object System.Windows.Controls.GridViewColumn
+        $col3.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3VzcGljaW91cw==')))
+        $col3.Width = 100
+        $col3.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3VzcGljaW91cw==')))
+        $gridView.Columns.Add($col3)
+
+        $col4 = New-Object System.Windows.Controls.GridViewColumn
+        $col4.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RmlsZSBTaXplIChLQik=')))
+        $col4.Width = 100
+        $col4.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RmlsZVNpemU=')))
+        $gridView.Columns.Add($col4)
+
+        $col5 = New-Object System.Windows.Controls.GridViewColumn
+        $col5.Header = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RnVsbCBGaWxlIE5hbWU=')))
+        $col5.Width = 250
+        $col5.DisplayMemberBinding = New-Object System.Windows.Data.Binding ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RnVsbE5hbWU=')))
+        $gridView.Columns.Add($col5)
+    }
+
+    $listView.ItemsSource = $Items
+
+    $closeButton.Add_Click({ $form.Close() })
+
+    $form.ShowDialog() | Out-Null
+
+}
+
+$bamApps = @()
+try {
+    $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $bamEntries = Get-ItemProperty (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU1lTVEVNXEN1cnJlbnRDb250cm9sU2V0XFNlcnZpY2VzXGJhbVxTdGF0ZVxVc2VyU2V0dGluZ3Nc'))) + $sid) -ErrorAction Stop
+    $isSuspiciousBAM = $false
+    foreach ($entry in ($bamEntries.PSObject.Properties | Where-Object { $_.Name -notlike ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UFMq'))) })) {
+        if ($entry.Value.Length -ge 8) {
+            $timestamp = [BitConverter]::ToInt64($entry.Value, 0)
+            $date = [DateTime]::FromFileTime($timestamp)
+            $appPath = $entry.Name
+            $isSuspicious = [bool]($allSuspicious | Where-Object { $appPath -imatch $_ })
+            $lastAccessTime = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ti9B')))
+            if (Test-Path $appPath) {
+                $fileInfo = Get-Item $appPath
+                $lastAccessTime = $fileInfo.LastAccessTime.ToString()
+            }
+            $bamApps += [PSCustomObject]@{
+                AppPath = $appPath
+                LastTime = $date.ToString()
+                Suspicious = if ($isSuspicious) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WWVz'))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Tm8='))) }
+                LastAccessTime = $lastAccessTime
+            }
+            if ($isSuspicious) { 
+                $isSuspiciousBAM = $true 
+                $suspiciousFindings.Add([PSCustomObject]@{
+                    Type       = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QkFN')))
+                    Path       = $appPath
+                    LastUsed   = $date.ToString()
+                    LastAccess = $lastAccessTime
+                })
+            }
+        }
+    }
+    if ($bamApps) {
+        $bamOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogRm91bmQg'))) + $($bamApps.Count) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IEJBTSBlbnRyaWVzLg=='))))
+        if ($isSuspiciousBAM) {
+            $bamOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogU3VzcGljaW91cyBCQU0gYWN0aXZpdHkgZGV0ZWN0ZWQgKHJldmlldyByZXF1aXJlZCku')))
+            $suspiciousBamEntries = $bamApps | Where-Object { $_.Suspicious -eq ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WWVz'))) }
+            foreach ($entry in $suspiciousBamEntries) {
+                $bamOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBTVVNQSUNJT1VTOiA='))) + $($entry.AppPath))
+            }
+        }
+    } else {
+        $bamOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gQkFNIGVudHJpZXMgZm91bmQu')))
+    }
+} catch {
+    $bamOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogQkFNIHJlZ2lzdHJ5IGFjY2VzcyBmYWlsZWQu')))
+}
+
+$prefetchApps = @()
+try {
+    $prefetchFiles = Get-ChildItem ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcV2luZG93c1xQcmVmZXRjaA=='))) -Filter ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ki5wZg=='))) -ErrorAction Stop
+    $isSuspiciousPrefetch = $false
+    foreach ($file in $prefetchFiles) {
+        $appName = $file.Name.Split(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('LQ=='))))[0]
+        $isSuspicious = [bool]($allSuspicious | Where-Object { $appName -imatch $_ })
+        $fileSize = [math]::Round($file.Length / 1KB, 2)
+        $prefetchApps += [PSCustomObject]@{
+            AppName = $appName
+            LastTime = $file.LastWriteTime.ToString()
+            Suspicious = if ($isSuspicious) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WWVz'))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Tm8='))) }
+            FileSize = $fileSize
+            FullName = $file.Name
+        }
+        if ($isSuspicious) { 
+            $isSuspiciousPrefetch = $true 
+            $suspiciousFindings.Add([PSCustomObject]@{
+                Type     = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlZmV0Y2g=')))
+                Name     = $appName
+                File     = $file.Name
+                Modified = $file.LastWriteTime.ToString()
+                SizeKB   = $fileSize
+            })
+        }
+    }
+    if ($prefetchApps) {
+        $prefetchOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogRm91bmQg'))) + $($prefetchApps.Count) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFByZWZldGNoIGVudHJpZXMu'))))
+        if ($isSuspiciousPrefetch) {
+            $prefetchOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogU3VzcGljaW91cyBQcmVmZXRjaCBhY3Rpdml0eSBkZXRlY3RlZCAocmV2aWV3IHJlcXVpcmVkKS4=')))
+            $suspiciousPrefetchEntries = $prefetchApps | Where-Object { $_.Suspicious -eq ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WWVz'))) }
+            foreach ($entry in $suspiciousPrefetchEntries) {
+                $prefetchOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBTVVNQSUNJT1VTOiA='))) + $($entry.AppName) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IC0g'))) + $($entry.FullName))
+            }
+        }
+    } else {
+        $prefetchOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gUHJlZmV0Y2ggZW50cmllcyBmb3VuZC4=')))
+    }
+} catch {
+    $prefetchOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogUHJlZmV0Y2ggZm9sZGVyIGFjY2VzcyBmYWlsZWQu')))
+}
+
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QkFNIEVudHJpZXM='))) $bamOutput
+if ($bamApps.Count -gt 0) { Show-UISection ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QkFNIEVudHJpZXM='))) $bamApps }
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlZmV0Y2ggRW50cmllcw=='))) $prefetchOutput
+if ($prefetchApps.Count -gt 0) { Show-UISection ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlZmV0Y2ggRW50cmllcw=='))) $prefetchApps }
+
+$allResults2 = $bamOutput + $prefetchOutput
+$total2 = ($allResults2 | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XihTVUNDRVNTfEZBSUxVUkV8V0FSTklORyk='))) }).Count
+$success2 = ($allResults2 | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M='))) }).Count
+Write-StepResult -Success $success2 -Total $total2 -StepNumber 2
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWUgdG8gU3RlcCAz')))
+
+Clear-Host
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCAzLzk6IFBST0NFU1MgRVhQTE9SRVI='))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGF1bmNoaW5nIFN5c2ludGVybmFscyBQcm9jZXNzIEV4cGxvcmVyLi4u')))
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IPCfk4sgSU5TVFJVQ1RJT05TOiBSZXZpZXcgYWxsIHByb2Nlc3Nlcywgc2Nyb2xsIHRvIGJvdHRvbSwgdGhlbiBjbG9zZSB0aGUgd2luZG93Lg=='))) Yellow
+Show-CustomLoadingBar
+
+$processNames = @(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cHJvY2V4cDMy'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cHJvY2V4cDY0'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cHJvY2V4cDY0YQ=='))))
+$runningPE = Get-Process -ErrorAction SilentlyContinue | Where-Object { $processNames -contains $_.ProcessName.ToLower() }
+if ($runningPE) {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBUZXJtaW5hdGVkIGV4aXN0aW5nIFByb2Nlc3MgRXhwbG9yZXIgaW5zdGFuY2VzLg=='))) Green
+    $runningPE | ForEach-Object {
+        try {
+            Stop-Process -Id $_.Id -Force -ErrorAction Stop
+        } catch {}
+    }
+    Start-Sleep -Seconds 1
+} else {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBObyBleGlzdGluZyBQcm9jZXNzIEV4cGxvcmVyIGluc3RhbmNlcyBmb3VuZC4='))) Green
+}
+
+$baseFolder = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcVG9vbHNDTEQ=')))
+$extractFolder = Join-Path $baseFolder ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJvY2Vzc0V4cGxvcmVy')))
+$zipUrl = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aHR0cHM6Ly9kb3dubG9hZC5zeXNpbnRlcm5hbHMuY29tL2ZpbGVzL1Byb2Nlc3NFeHBsb3Jlci56aXA=')))
+$zipPath = Join-Path $baseFolder ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJvY2Vzc0V4cGxvcmVyLnppcA==')))
+
+if (Test-Path $baseFolder) {
+    Get-ChildItem -Path $baseFolder -Force -Recurse | ForEach-Object {
+        try {
+            if ($_.Attributes -band [System.IO.FileAttributes]::ReadOnly) {
+                $_.Attributes = $_.Attributes -bxor [System.IO.FileAttributes]::ReadOnly
+            }
+            Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+        } catch {}
+    }
+} else {
+    New-Item -ItemType Directory -Path $baseFolder -ErrorAction Stop | Out-Null
+}
+
+try {
+    Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing -ErrorAction Stop
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBEb3dubG9hZGVkIFByb2Nlc3MgRXhwbG9yZXIu'))) Green
+} catch {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKclyBEb3dubG9hZCBmYWlsZWQu'))) Red
+}
+
+try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractFolder)
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBFeHRyYWN0ZWQgUHJvY2VzcyBFeHBsb3Jlci4='))) Green
+} catch {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBGaWxlcyBhbHJlYWR5IGV4dHJhY3RlZC4='))) Green
+}
+
+Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
+
+$regFileUrl = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aHR0cHM6Ly9wYXN0ZWJpbi5jb20vcmF3L2dzZThOeHdV')))
+$regFilePath = Join-Path $baseFolder ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cHJvY2V4cF9jb25maWcucmVn')))
+try {
+    Invoke-WebRequest -Uri $regFileUrl -OutFile $regFilePath -UseBasicParsing -ErrorAction Stop
+    & ($env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlN5c3RlbVJvb3RcU3lzdGVtMzJcY21kLmV4ZQ==')))) /c ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cmVnIGltcG9ydCBg')))$regFilePath`"([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDI+JjEgfCBPdXQtTnVsbA0KICAgIFdyaXRlLUNvbG9yZWRMaW5lIA=='))) ✓ Applied Process Explorer configuration.([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IEdyZWVuDQp9IGNhdGNoIHsNCiAgICBXcml0ZS1Db2xvcmVkTGluZSA='))) ⚠ Configuration import skipped.(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFllbGxvdw0KfQ0KDQo='))) + $actualExe + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ID0gR2V0LUNoaWxkSXRlbSAtUGF0aCA='))) + $extractFolder + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IC1GaWx0ZXIg'))))procexp64.exe" -Recurse | Select-Object -First 1
+$peOutput = @()
+if ($actualExe) {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBMYXVuY2hpbmcgUHJvY2VzcyBFeHBsb3Jlci4uLg=='))) Green
+    $process = Start-Process -FilePath $actualExe.FullName -PassThru
+    Start-Sleep -Seconds 1
+    $wshell = New-Object -ComObject WScript.Shell
+    Start-Sleep -Milliseconds 500
+    $null = $wshell.AppActivate($process.Id)
+    $wshell.SendKeys(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('JSB4'))))
+    $process.WaitForExit()
+    $peOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogUHJvY2VzcyBFeHBsb3JlciByZXZpZXcgY29tcGxldGVkLg==')))
+} else {
+    $peOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogcHJvY2V4cDY0LmV4ZSBub3QgZm91bmQu')))
+}
+
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJvY2VzcyBFeHBsb3JlciBBbmFseXNpcw=='))) $peOutput
+$total3 = ($peOutput | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XihTVUNDRVNTfEZBSUxVUkV8V0FSTklORyk='))) }).Count
+$success3 = ($peOutput | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M='))) }).Count
+Write-StepResult -Success $success3 -Total $total3 -StepNumber 3
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWUgdG8gU3RlcCA0')))
+
+Clear-Host
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCA0Lzk6IFdJTk9CSiBJTlNQRUNUSU9O'))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGF1bmNoaW5nIFdpbmRvd3MgT2JqZWN0IE1hbmFnZXIgVmlld2VyLi4u')))
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IPCfk4sgSU5TVFJVQ1RJT05TOiBOYXZpZ2F0ZSB0byBTZXNzaW9ucyA+IDAgPiBEb3MgRGV2aWNlcyA+IEluc3BlY3QgZm9sZGVycw=='))) Yellow
+Show-CustomLoadingBar
+
+$winobjOutput = @()
+$runningWinObj = Get-Process -Name ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('d2lub2Jq'))) -ErrorAction SilentlyContinue
+if ($runningWinObj) {
+    $runningWinObj | ForEach-Object {
+        try { Stop-Process -Id $_.Id -Force -ErrorAction Stop } catch {}
+    }
+    Start-Sleep -Seconds 1
+}
+
+$extractFolder = Join-Path $baseFolder ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V2luT2Jq')))
+$zipUrl = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aHR0cHM6Ly9kb3dubG9hZC5zeXNpbnRlcm5hbHMuY29tL2ZpbGVzL1dpbk9iai56aXA=')))
+$zipPath = Join-Path $baseFolder ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V2luT2JqLnppcA==')))
+
+if (Test-Path $extractFolder) {
+    Get-ChildItem -Path $extractFolder -Force -Recurse | ForEach-Object {
+        try {
+            if ($_.Attributes -band [System.IO.FileAttributes]::ReadOnly) {
+                $_.Attributes = $_.Attributes -bxor [System.IO.FileAttributes]::ReadOnly
+            }
+            Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+        } catch {}
+    }
+} else {
+    New-Item -ItemType Directory -Path $extractFolder -ErrorAction Stop | Out-Null
+}
+
+try {
+    Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing -ErrorAction Stop
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBEb3dubG9hZGVkIFdpbk9iai4='))) Green
+} catch {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKclyBEb3dubG9hZCBmYWlsZWQu'))) Red
+    $winobjOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogV2luT2JqIGRvd25sb2FkIGZhaWxlZC4=')))
+}
+
+try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractFolder)
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBFeHRyYWN0ZWQgV2luT2JqLg=='))) Green
+} catch {}
+
+Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
+
+$actualExe = Get-ChildItem -Path $extractFolder -Filter ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V2luT2JqLmV4ZQ=='))) -Recurse | Select-Object -First 1
+if ($actualExe) {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBMYXVuY2hpbmcgV2luT2JqLi4u'))) Green
+    $process = Start-Process -FilePath $actualExe.FullName -PassThru
+    Start-Sleep -Seconds 1
+    $wshell = New-Object -ComObject WScript.Shell
+    Start-Sleep -Milliseconds 500
+    $null = $wshell.AppActivate($process.Id)
+    $wshell.SendKeys(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('JSB4'))))
+    $process.WaitForExit()
+    $winobjOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogV2luT2JqIGluc3BlY3Rpb24gY29tcGxldGVkLg==')))
+} else {
+    $winobjOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogV2luT2JqLmV4ZSBub3QgZm91bmQu')))
+}
+
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V2luT2JqIEFuYWx5c2lz'))) $winobjOutput
+$total4 = ($winobjOutput | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XihTVUNDRVNTfEZBSUxVUkV8V0FSTklORyk='))) }).Count
+$success4 = ($winobjOutput | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M='))) }).Count
+Write-StepResult -Success $success4 -Total $total4 -StepNumber 4
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWUgdG8gU3RlcCA1')))
+
+Clear-Host
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCA1Lzk6IEFVVE9SVU4gQU5BTFlTSVM='))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TGF1bmNoaW5nIEF1dG9ydW5zLi4u')))
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IPCfk4sgSU5TVFJVQ1RJT05TOiBXYWl0IGZvciAnUmVhZHknIHN0YXR1cywgc2Nyb2xsIHRocm91Z2ggZW50cmllcywgdGhlbiBjbG9zZQ=='))) Yellow
+Show-CustomLoadingBar
+
+$extractFolder = Join-Path $baseFolder ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXV0b3J1bnM=')))
+$zipUrl = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aHR0cHM6Ly9kb3dubG9hZC5zeXNpbnRlcm5hbHMuY29tL2ZpbGVzL0F1dG9ydW5zLnppcA==')))
+$zipPath = Join-Path $baseFolder ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXV0b3J1bnMuemlw')))
+
+if (Test-Path $extractFolder) {
+    Get-ChildItem -Path $extractFolder -Force -Recurse | ForEach-Object {
+        try {
+            $_.Attributes = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Tm9ybWFs')))
+            Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+        } catch {}
+    }
+}
+
+try {
+    Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing -ErrorAction Stop
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBEb3dubG9hZGVkIEF1dG9ydW5z'))) Green
+} catch {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKclyBEb3dubG9hZCBmYWlsZWQ='))) Red
+    exit 1
+}
+
+try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractFolder)
+    Remove-Item $zipPath -Force
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBFeHRyYWN0ZWQgQXV0b3J1bnM='))) Green
+} catch {}
+
+$actualExe = Get-ChildItem -Path $extractFolder -Filter ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXV0b3J1bnMuZXhl'))) -Recurse | Where-Object {
+    $_.FullName -notmatch ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('NjR8Y21k')))
+} | Select-Object -First 1
+
+$runningAutoruns = Get-Process -Name ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YXV0b3J1bnM='))) -ErrorAction SilentlyContinue
+if ($runningAutoruns) {
+    $runningAutoruns | Stop-Process -Force
+    Start-Sleep -Seconds 2
+}
+
+if ($actualExe) {
+    $process = Start-Process -FilePath $actualExe.FullName -PassThru
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyBMYXVuY2hlZCBBdXRvcnVucw=='))) Green
+    $hwnd = $null
+    for ($i = 0; $i -lt 10; $i++) {
+        $process.Refresh()
+        $hwnd = $process.MainWindowHandle
+        if ($hwnd -ne 0) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    $process.WaitForExit()
+}
+
+$autorunOutput = @(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogQXV0b3J1biBhbmFseXNpcyBjb21wbGV0ZWQu'))))
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXV0b3J1bnMgQW5hbHlzaXM='))) $autorunOutput
+$total5 = 1
+$success5 = 1
+Write-StepResult -Success $success5 -Total $total5 -StepNumber 5
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWUgdG8gU3RlcCA2')))
+
+Clear-Host
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCA2Lzk6IFBFUklQSEVSQUwgU09GVFdBUkU='))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RGV0ZWN0aW5nIGdhbWluZyBwZXJpcGhlcmFsIHNvZnR3YXJlLi4u')))
+Show-CustomLoadingBar
+
+$hardwareOutput = @()
+
+$peripherals = @(
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmF6ZXI=')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xSYXplclxTeW5hcHNlM1xSYXplciBTeW5hcHNlLmV4ZQ=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxSYXplclxTeW5hcHNlM1xSYXplciBTeW5hcHNlLmV4ZQ=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xSYXplclxSYXplciBDZW50cmFsXFJhemVyQ2VudHJhbC5leGU=')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcUmF6ZXI='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcUmF6ZXI='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcUmF6ZXI='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxsXFJhemVyIFN5bmFwc2U=')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmF6ZXI='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3luYXBzZQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmF6ZXJDZW50cmFs'))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q29yc2Fpcg==')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxDb3JzYWlyXENPUlNBSVIgaUNVRSBTb2Z0d2FyZVxpQ1VFLmV4ZQ=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xDb3JzYWlyXENPUlNBSVIgaUNVRSA1IFNvZnR3YXJlXGlDVUUuZXhl'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xDb3JzYWlyXENPUlNBSVIgaUNVRSBTb2Z0d2FyZVxpQ1VFLmV4ZQ==')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcQ29yc2Fpcg=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcQ29yc2Fpcg=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcQ29yc2Fpcg=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxsXHsqaUNVRSp9')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q29yc2Fpcg=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aUNVRQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q1VF'))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TG9naXRlY2g=')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xMb2dpdGVjaFxHIEhVQlxsZ2h1Yi5leGU='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xMb2dpdGVjaCBHYW1pbmcgU29mdHdhcmVcTENvcmUuZXhl'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xMR0hVQlxsZ2h1Yi5leGU=')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTG9naXRlY2g='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcTG9naXRlY2g='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcTG9naXRlY2g='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxsXHsqTG9naXRlY2gqfQ==')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TG9naXRlY2g='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('R0hVQg=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RyBIVUI='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TEdT'))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3RlZWxTZXJpZXM=')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xTdGVlbFNlcmllc1xTdGVlbFNlcmllcyBFbmdpbmUgM1xTdGVlbFNlcmllc0VuZ2luZTMuZXhl'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xTdGVlbFNlcmllc1xHR1xTdGVlbFNlcmllc0dHLmV4ZQ=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxTdGVlbFNlcmllc1xTdGVlbFNlcmllcyBFbmdpbmUgM1xTdGVlbFNlcmllc0VuZ2luZTMuZXhl')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcU3RlZWxTZXJpZXM='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcU3RlZWxTZXJpZXM='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcU3RlZWxTZXJpZXM='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxsXFN0ZWVsU2VyaWVzKg==')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3RlZWxTZXJpZXM='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1NFbmdpbmU='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('R0c='))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SHlwZXJY')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xIeXBlclhcTkdlbnVpdHlcTmdlbnVpdHkuZXhl'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxIeXBlclhcTkdlbnVpdHlcTmdlbnVpdHkuZXhl')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcSHlwZXJY'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcSHlwZXJY'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcSHlwZXJY'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxsXCpOR2VudWl0eSo=')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SHlwZXJY'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TkdlbnVpdHk='))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QVNVUyBST0c=')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxBU1VTXEFybW91cnkgQ3JhdGVcQXJtb3VyeUNyYXRlLmV4ZQ=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xBU1VTXEFybW91cnkgQ3JhdGVcQXJtb3VyeUNyYXRlLmV4ZQ=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xBU1VTXFJPRyBMaXZlIFNlcnZpY2VcUk9HTGl2ZVNlcnZpY2UuZXhl')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcQVNVUw=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcQVNVUw=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcQVNVUw=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxsXCpBcm1vdXJ5Kg==')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QVNVUw=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXJtb3VyeQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QXJtb3VyeUNyYXRl'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Uk9H'))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Um9jY2F0')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxST0NDQVRcU3dhcm1cUk9DQ0FUX1N3YXJtX01vbml0b3IuZXhl'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xST0NDQVRcU3dhcm1cUk9DQ0FUX1N3YXJtX01vbml0b3IuZXhl')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcUk9DQ0FU'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcUk9DQ0FU'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcUk9DQ0FU')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Uk9DQ0FU'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3dhcm0='))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('R2xvcmlvdXM=')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xHbG9yaW91c1xHbG9yaW91cyBDb3JlXEdsb3Jpb3VzQ29yZS5leGU='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxHbG9yaW91c1xHbG9yaW91cyBDb3JlXEdsb3Jpb3VzQ29yZS5leGU=')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcR2xvcmlvdXM='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcR2xvcmlvdXM='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcR2xvcmlvdXM=')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('R2xvcmlvdXM='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('R2xvcmlvdXNDb3Jl'))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TW9kZWwgTw=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TW9kZWwgRA=='))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V29vdGluZw==')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xXb290aW5nXFdvb3RpbGl0eVxXb290aWxpdHkuZXhl'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxXb290aW5nXFdvb3RpbGl0eVxXb290aWxpdHkuZXhl')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV29vdGluZw=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcV29vdGluZw==')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V29vdGluZw=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V29vdGlsaXR5'))))
+    },
+    @{
+        Name=([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RmluYWxtb3VzZQ==')))
+        Software=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlc1xGaW5hbG1vdXNlXEZpbmFsbW91c2UuZXhl'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcUHJvZ3JhbSBGaWxlcyAoeDg2KVxGaW5hbG1vdXNlXEZpbmFsbW91c2UuZXhl')))
+        )
+        RegistryPaths=@(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcRmluYWxtb3VzZQ=='))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcRmluYWxtb3VzZQ==')))
+        )
+        RegistryKeywords=@(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RmluYWxtb3VzZQ=='))), ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VWx0cmFsaWdodA=='))))
+    }
+)
+
+Write-Host ''
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUjOKUgCBQZXJpcGhlcmFsIERldGVjdGlvbiBSZXN1bHRz'))) DarkGray
+
+try {
+    $usbDevices = Get-PnpDevice -Class ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('S2V5Ym9hcmQ='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TW91c2U='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SElEQ2xhc3M='))) -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('T0s='))) }
+    $foundPeripherals = $false
+    $detectedPeripheralsList = @()
+
+    foreach ($periph in $peripherals) {
+        $deviceDetected = $usbDevices | Where-Object { $_.FriendlyName -like (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Kg=='))) + $($periph.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Kg==')))) }
+       
+        $softwarePath = $null
+        foreach ($sw in $periph.Software) {
+            if (Test-Path $sw) {
+                $softwarePath = $sw
+                break
+            }
+        }
+       
+        $registryDetected = $false
+        $registryDetails = @()
+        foreach ($regPath in $periph.RegistryPaths) {
+            try {
+                if ($regPath -like ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KmAqKg==')))) {
+                    $basePath = Split-Path $regPath -Parent
+                    $pattern = Split-Path $regPath -Leaf
+                    if (Test-Path $basePath) {
+                        $matchingKeys = Get-ChildItem $basePath -ErrorAction SilentlyContinue | Where-Object { $_.Name -like $pattern }
+                        if ($matchingKeys) {
+                            $registryDetected = $true
+                            foreach ($key in $matchingKeys) {
+                                $registryDetails += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmVnaXN0cnk6IA=='))) + $($key.PSPath))
+                            }
+                        }
+                    }
+                } else {
+                    if (Test-Path $regPath) {
+                        $registryDetected = $true
+                        $regProps = Get-ItemProperty -Path $regPath -ErrorAction SilentlyContinue
+                        if ($regProps) {
+                            $registryDetails += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmVnaXN0cnk6IA=='))) + $regPath)
+                            foreach ($prop in $regProps.PSObject.Properties) {
+                                if ($prop.Name -notlike ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UFMq')))) {
+                                    foreach ($keyword in $periph.RegistryKeywords) {
+                                        if ($prop.Value -imatch [regex]::Escape($keyword)) {
+                                            $registryDetails += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBLZXk6IA=='))) + $($prop.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ID0g'))) + $($prop.Value))
+                                            break
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch {}
+        }
+       
+        $commonRegPaths = @(
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxs'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcV09XNjQzMk5vZGVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxs'))),
+            ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cVW5pbnN0YWxs')))
+        )
+        foreach ($commonPath in $commonRegPaths) {
+            try {
+                if (Test-Path $commonPath) {
+                    $uninstallKeys = Get-ChildItem $commonPath -ErrorAction SilentlyContinue
+                    foreach ($key in $uninstallKeys) {
+                        try {
+                            $displayName = (Get-ItemProperty -Path $key.PSPath -ErrorAction SilentlyContinue).DisplayName
+                            if ($displayName) {
+                                foreach ($keyword in $periph.RegistryKeywords) {
+                                    if ($displayName -imatch [regex]::Escape($keyword)) {
+                                        $registryDetected = $true
+                                        $registryDetails += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SW5zdGFsbGVkOiA='))) + $displayName)
+                                        break
+                                    }
+                                }
+                            }
+                        } catch {}
+                    }
+                }
+            } catch {}
+        }
+       
+        $isDetected = $deviceDetected -or $softwarePath -or $registryDetected
+       
+        if ($isDetected) {
+            $foundPeripherals = $true
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI'))) -ForegroundColor Cyan
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKckyA='))) + $($periph.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFBFUklQSEVSQUwgREVURUNURUQ=')))) -ForegroundColor Green
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI4paI'))) -ForegroundColor Cyan
+           
+            $detectionMethods = @()
+           
+            if ($deviceDetected) {
+                $detectionMethods += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VVNCIERldmljZQ==')))
+                foreach ($dev in $deviceDetected) {
+                    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+                    Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBEZXZpY2U6IA=='))) + $($dev.FriendlyName)) -ForegroundColor White
+                }
+            }
+           
+            if ($registryDetected) {
+                $detectionMethods += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmVnaXN0cnk=')))
+                foreach ($regDetail in $registryDetails | Select-Object -First 5) {
+                    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+                    Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiA='))) + $regDetail) -ForegroundColor White
+                }
+            }
+           
+            if ($softwarePath) {
+                $detectionMethods += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U29mdHdhcmU=')))
+                Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+                Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBTb2Z0d2FyZTog'))) + $softwarePath) -ForegroundColor White
+            }
+           
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IERldGVjdGlvbiBNZXRob2RzOiA='))) + $($detectionMethods -join ', ')) -ForegroundColor Cyan
+           
+            $detectedPeripheralsList += @{
+                Name = $periph.Name
+                SoftwarePath = $softwarePath
+                DeviceDetected = [bool]$deviceDetected
+                RegistryDetected = $registryDetected
+            }
+           
+            if ($softwarePath) {
+                Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+                Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBBVVRPLUxBVU5DSElORyA='))) + $($periph.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IHNvZnR3YXJlIGZvciBtYWNybyBpbnNwZWN0aW9uLi4u')))) -ForegroundColor Yellow
+                try {
+                    Start-Process $softwarePath -ErrorAction Stop
+                    $hardwareOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzog'))) + $($periph.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IERFVEVDVEVEIC0gU29mdHdhcmUgbGF1bmNoZWQgZm9yIGluc3BlY3Rpb24u'))))
+                } catch {
+                    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+                    Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBGYWlsZWQgdG8gbGF1bmNoIHNvZnR3YXJlOiA='))) + $_) -ForegroundColor Red
+                    $hardwareOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzog'))) + $($periph.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IERFVEVDVEVEIC0gU29mdHdhcmUgZm91bmQgYnV0IGZhaWxlZCB0byBsYXVuY2gu'))))
+                }
+            } else {
+                $hardwareOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzog'))) + $($periph.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IERFVEVDVEVEIC0gTm8gc29mdHdhcmUgaW5zdGFsbGVkIChkZXZpY2UvcmVnaXN0cnkgb25seSku'))))
+            }
+           
+            Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+            Write-Host '' -ForegroundColor White
+        }
+    }
+    if (-not $foundPeripherals) {
+        Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+        Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IE5vIGdhbWluZyBwZXJpcGhlcmFscyBkZXRlY3RlZCB2aWEgVVNCLCByZWdpc3RyeSwgb3Igc29mdHdhcmUu'))) -ForegroundColor Yellow
+        $hardwareOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gZ2FtaW5nIHBlcmlwaGVyYWwgc29mdHdhcmUgZGV0ZWN0ZWQu')))
+    } else {
+        Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUgiA='))) -NoNewline -ForegroundColor DarkGray
+        Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFRvdGFsIHBlcmlwaGVyYWxzIGRldGVjdGVkOiA='))) + $($detectedPeripheralsList.Count)) -ForegroundColor Cyan
+    }
+} catch {
+    $hardwareOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogUGVyaXBoZXJhbCBkZXRlY3Rpb24gZmFpbGVkOiA='))) + $_)
+}
+
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKUlOKUgA=='))) DarkGray
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('R2FtaW5nIFBlcmlwaGVyYWwgQ2hlY2s='))) $hardwareOutput
+$total6 = ($hardwareOutput | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XihTVUNDRVNTfEZBSUxVUkV8V0FSTklORyk='))) }).Count
+$success6 = ($hardwareOutput | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M='))) }).Count
+Write-StepResult -Success $success6 -Total $total6 -StepNumber 6
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWUgdG8gU3RlcCA3')))
+
+Clear-Host
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCA3Lzk6IFJFR0lTVFJZIERFRVAgU0NBTg=='))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U2Nhbm5pbmcgV2luZG93cyBSZWdpc3RyeSBmb3Igc3VzcGljaW91cyBlbnRyaWVzLi4u')))
+Show-CustomLoadingBar
+
+$step7Output = @()
+$suspiciousCombined = @(
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0Y2hh'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('b2xkdWltYXRyaXg='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YXV0b2V4ZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ymlu'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('d29ya3NwYWNl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bW9ua2V5YWlt'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dGh1bmRlcmFpbQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dGh1bmRlcmNsaWVudA=='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2VsZXg='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cmVsZWFzZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0cml4'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0Y2hhLmV4ZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dHJpZ2dlcmJvdA=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c29sYXJh'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('eGVubw=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('d2F2ZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2xvdWR5'))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dHVwaWNhbA=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aG9yaXpvbg=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bXlzdA=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2VsZXJ5'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('emFyb3Jh'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('anVqdQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bmV6dXJl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RnVzaW9uSGFja3Muemlw'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cmVsZWFzZS56aXA='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ym9vdHN0cmFwcGVy'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YWltbXkuZXhl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YWltbXk='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Rmx1eHVz'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2x1bXN5'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQ='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQuemlw'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQucmFy'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TXlzdFcuZXhl'))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aXNhYmVsbGU='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ZHg5'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ZHg5d2FyZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ym9vdHN0cmFwcGVybmV3'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bG9hZGVy'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c2FudG93YXJl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bXlzdHc='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c2V2ZXJl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWFwcGVy'))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Qk9PVFNUUkFQUEVSTkVXLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Qk9PVFNUUkFQUEVSLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WEVOTy5FWEU='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WEVOT1VJLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U09MQVJBLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TUFQUEVSLkVYRQ=='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TE9BREVSLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TUFUQ0hBLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RVZPTFZFLkVYRQ==')))
+)
+
+$registryPaths = @(
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcQ2xhc3Nlc1xMb2NhbCBTZXR0aW5nc1xTb2Z0d2FyZVxNaWNyb3NvZnRcV2luZG93c1xTaGVsbFxNdWlDYWNoZQ=='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cUnVu'))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cUnVu'))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cUnVuT25jZQ=='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtMTTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3NcQ3VycmVudFZlcnNpb25cUnVuT25jZQ=='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcTWljcm9zb2Z0XFdpbmRvd3MgTlRcQ3VycmVudFZlcnNpb25cV2luZG93cw==')))
+)
+
+$foundSuspiciousRegistry = $false
+$suspiciousRegistryEntries = @()
+
+foreach ($regPath in $registryPaths) {
+    try {
+        if (Test-Path $regPath) {
+            $entries = Get-ItemProperty -Path $regPath -ErrorAction Stop
+            foreach ($prop in $entries.PSObject.Properties) {
+                if ($prop.Name -notlike ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UFMq')))) {
+                    $value = $prop.Value
+                    foreach ($susp in $suspiciousCombined) {
+                        if (($prop.Name -imatch [regex]::Escape($susp)) -or ($value -imatch [regex]::Escape($susp))) {
+                            $suspiciousRegistryEntries += @{
+                                Path = $regPath
+                                Key = $prop.Name
+                                Value = $value
+                                Match = $susp
+                            }
+                            $foundSuspiciousRegistry = $true
+                            $suspiciousFindings.Add([PSCustomObject]@{
+                                Type  = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmVnaXN0cnk=')))
+                                Path  = $regPath
+                                Key   = $prop.Name
+                                Value = $value
+                                Match = $susp
+                            })
+                        }
+                    }
+                }
+            }
+        }
+    } catch {
+        $step7Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogQ2Fubm90IGFjY2VzcyByZWdpc3RyeSBwYXRoOiA='))) + $regPath)
+    }
+}
+
+if ($foundSuspiciousRegistry) {
+    $step7Output += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogUmVnaXN0cnkgc2NhbiBjb21wbGV0ZWQu')))
+    $step7Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogU3VzcGljaW91cyByZWdpc3RyeSBlbnRyaWVzIGZvdW5kIChyZXZpZXcgcmVxdWlyZWQgLSA='))) + $($suspiciousRegistryEntries.Count) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGVudHJpZXMpLg=='))))
+    foreach ($entry in $suspiciousRegistryEntries) {
+        $step7Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBTVVNQSUNJT1VTOiA='))) + $($entry.Path))
+        $step7Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IEtleTog'))) + $($entry.Key))
+        $step7Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IE1hdGNoZWQ6IA=='))) + $($entry.Match))
+    }
+} elseif (($step7Output | Where-Object { $_ -notmatch ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XldBUk5JTkc='))) }).Count -eq 0) {
+    $step7Output += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gc3VzcGljaW91cyByZWdpc3RyeSBlbnRyaWVzIGRldGVjdGVkLg==')))
+}
+
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmVnaXN0cnkgRGVlcCBTY2Fu'))) $step7Output
+$total7 = ($step7Output | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XihTVUNDRVNTfEZBSUxVUkV8V0FSTklORyk='))) }).Count
+$success7 = ($step7Output | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M='))) }).Count
+Write-StepResult -Success $success7 -Total $total7 -StepNumber 7
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWUgdG8gU3RlcCA4')))
+
+Clear-Host
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCA4Lzk6IENPTVBSRUhFTlNJVkUgU0NBTg=='))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U2Nhbm5pbmcgc3lzdGVtIGZvciBzdXNwaWNpb3VzIGFjdGl2aXR5Li4u')))
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKaoCBETyBOT1QgQ0xPU0UgVEhJUyBXSU5ET1c='))) Red
+Show-CustomLoadingBar
+
+$step8Output = @()
+$suspiciousCombined = @(
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0Y2hh'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('b2xkdWltYXRyaXg='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YXV0b2V4ZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ymlu'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('d29ya3NwYWNl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bW9ua2V5YWlt'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dGh1bmRlcmFpbQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dGh1bmRlcmNsaWVudA=='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2VsZXg='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cmVsZWFzZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0cml4'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWF0Y2hhLmV4ZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dHJpZ2dlcmJvdA=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c29sYXJh'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('eGVubw=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('d2F2ZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2xvdWR5'))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('dHVwaWNhbA=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aG9yaXpvbg=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bXlzdA=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2VsZXJ5'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('emFyb3Jh'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('anVqdQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bmV6dXJl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RnVzaW9uSGFja3Muemlw'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('cmVsZWFzZS56aXA='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ym9vdHN0cmFwcGVy'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YWltbXkuZXhl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YWltbXk='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Rmx1eHVz'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Y2x1bXN5'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQ='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQuemlw'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YnVpbGQucmFy'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TXlzdFcuZXhl'))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('aXNhYmVsbGU='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ZHg5'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ZHg5d2FyZQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ym9vdHN0cmFwcGVybmV3'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bG9hZGVy'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c2FudG93YXJl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bXlzdHc='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('c2V2ZXJl'))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bWFwcGVy'))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Qk9PVFNUUkFQUEVSTkVXLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Qk9PVFNUUkFQUEVSLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WEVOTy5FWEU='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WEVOT1VJLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U09MQVJBLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TUFQUEVSLkVYRQ=='))),
+    ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TE9BREVSLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TUFUQ0hBLkVYRQ=='))),([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RVZPTFZFLkVYRQ==')))
+)
+
+$downloadsPath = [Environment]::GetFolderPath(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VXNlclByb2ZpbGU=')))) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XERvd25sb2Fkcw==')))
+try {
+    $downloadFiles = Get-ChildItem $downloadsPath -File -Recurse -ErrorAction Stop
+    $foundSuspicious = $false
+    foreach ($file in $downloadFiles) {
+        foreach ($susp in $suspiciousCombined) {
+            if ($file.Name -imatch [regex]::Escape($susp)) {
+                $step8Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogU3VzcGljaW91cyBmaWxlOiA='))) + $($file.Name))
+                $foundSuspicious = $true
+                $suspiciousFindings.Add([PSCustomObject]@{
+                    Type = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RmlsZS1Eb3dubG9hZHM=')))
+                    Path = $file.FullName
+                    Match = $susp
+                })
+            }
+        }
+    }
+    if (-not $foundSuspicious) {
+        $step8Output += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gc3VzcGljaW91cyBmaWxlcyBpbiBEb3dubG9hZHMu')))
+    }
+} catch {
+    $step8Output += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogQ2Fubm90IGFjY2VzcyBEb3dubG9hZHMgZm9sZGVyLg==')))
+}
+
+try {
+    $activeProcs = Get-Process | Select-Object -ExpandProperty ProcessName
+    $foundSuspicious = $false
+    foreach ($proc in $activeProcs) {
+        foreach ($susp in $suspiciousCombined) {
+            if ($proc -imatch [regex]::Escape($susp)) {
+                $step8Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RkFJTFVSRTogU3VzcGljaW91cyBwcm9jZXNzOiA='))) + $proc)
+                $foundSuspicious = $true
+                $suspiciousFindings.Add([PSCustomObject]@{
+                    Type = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3VzcGljaW91c1Byb2Nlc3M=')))
+                    Name = $proc
+                })
+            }
+        }
+    }
+    if (-not $foundSuspicious) {
+        $step8Output += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gc3VzcGljaW91cyBhY3RpdmUgcHJvY2Vzc2VzLg==')))
+    }
+} catch {
+    $step8Output += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogUHJvY2VzcyBzY2FuIGZhaWxlZC4=')))
+}
+
+try {
+    $muiPath = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEtDVTpcU09GVFdBUkVcQ2xhc3Nlc1xMb2NhbCBTZXR0aW5nc1xTb2Z0d2FyZVxNaWNyb3NvZnRcV2luZG93c1xTaGVsbFxNdWlDYWNoZQ==')))
+    $entries = Get-ItemProperty -Path $muiPath -ErrorAction Stop
+    $foundSuspicious = $false
+    $suspiciousMuiEntries = @()
+    foreach ($prop in $entries.PSObject.Properties) {
+        foreach ($susp in $suspiciousCombined) {
+            if ($prop.Name.ToLower() -like (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Kg=='))) + $susp + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Kg=='))))) {
+                $suspiciousMuiEntries += @{
+                    Key = $prop.Name
+                    Match = $susp
+                }
+                $foundSuspicious = $true
+                $suspiciousFindings.Add([PSCustomObject]@{
+                    Type = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TXVpQ2FjaGU=')))
+                    Key  = $prop.Name
+                    Match = $susp
+                })
+            }
+        }
+    }
+    $step8Output += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTXVpQ2FjaGUgc2NhbiBjb21wbGV0ZWQu')))
+    if ($foundSuspicious) {
+        $step8Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogU3VzcGljaW91cyBNdWlDYWNoZSBlbnRyaWVzIGZvdW5kIChyZXZpZXcgcmVxdWlyZWQgLSA='))) + $($suspiciousMuiEntries.Count) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGVudHJpZXMpLg=='))))
+        foreach ($entry in $suspiciousMuiEntries | Select-Object -First 5) {
+            $step8Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBTVVNQSUNJT1VTOiA='))) + $($entry.Key) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IChtYXRjaGVkOiA='))) + $($entry.Match) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KQ=='))))
+        }
+        if ($suspiciousMuiEntries.Count -gt 5) {
+            $step8Output += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiAuLi4gYW5kIA=='))) + $($suspiciousMuiEntries.Count - 5) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IG1vcmUgZW50cmllcw=='))))
+        }
+    }
+} catch {
+    $step8Output += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogTXVpQ2FjaGUgcmVnaXN0cnkgc2NhbiBmYWlsZWQu')))
+}
+
+Start-Job {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $form = New-Object Windows.Forms.Form
+    $form.Text = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJvY2VzcyBBY3Rpdml0eSBNb25pdG9yIChETyBOT1QgQ0xPU0Up')))
+    $form.WindowState = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWF4aW1pemVk')))
+    $form.StartPosition = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q2VudGVyU2NyZWVu')))
+    $form.BackColor = [Drawing.Color]::FromArgb(30, 30, 30)
+    $form.ForeColor = [Drawing.Color]::White
+    $listBox = New-Object Windows.Forms.ListBox
+    $listBox.Dock = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RmlsbA==')))
+    $listBox.Font = New-Object Drawing.Font(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q29uc29sYXM='))), 10)
+    $listBox.BackColor = [Drawing.Color]::FromArgb(30, 30, 30)
+    $listBox.ForeColor = [Drawing.Color]::LightGreen
+    $form.Controls.Add($listBox)
+    $seen = [System.Collections.Generic.HashSet[string]]::new()
+    $timer = New-Object Windows.Forms.Timer
+    $timer.Interval = 2000
+    $timer.Add_Tick({
+        $procs = Get-Process | Where-Object { $_.MainWindowTitle -or $_.ProcessName }
+        foreach ($p in $procs) {
+            $name = $p.ProcessName
+            if (-not $seen.Contains($name)) {
+                $seen.Add($name) | Out-Null
+                $stamp = Get-Date -Format ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SEg6bW06c3M=')))
+                $msg = (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Ww=='))) + $stamp + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XSBQcm9jZXNzIERldGVjdGVkOiA='))) + $name)
+                $listBox.Invoke([action]{ $listBox.Items.Add($msg) }) | Out-Null
+            }
+        }
+    })
+    $timer.Start()
+    $form.Add_Closing({ $timer.Stop(); $timer.Dispose() })
+    [void] $form.ShowDialog()
+} | Out-Null
+
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q29tcHJlaGVuc2l2ZSBTZWN1cml0eSBTY2Fu'))) $step8Output
+$total8 = ($step8Output | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XihTVUNDRVNTfEZBSUxVUkV8V0FSTklORyk='))) }).Count
+$success8 = ($step8Output | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M='))) }).Count
+Write-StepResult -Success $success8 -Total $total8 -StepNumber 8
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gQ29udGludWUgdG8gU3RlcCA5')))
+
+Clear-Host
+
+Write-BoxedHeader ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1RFUCA5Lzk6IERFRkVOREVSIEhJU1RPUlk='))) ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmV2aWV3aW5nIFdpbmRvd3MgRGVmZW5kZXIgcHJvdGVjdGlvbiBoaXN0b3J5Li4u')))
+Show-CustomLoadingBar
+
+$defenderHistoryOutput = @()
+try {
+    $threats = Get-MpThreat -ErrorAction Stop
+    if ($threats.Count -eq 0) {
+        $defenderHistoryOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U1VDQ0VTUzogTm8gdGhyZWF0cyBpbiBEZWZlbmRlciBoaXN0b3J5Lg==')))
+    } else {
+        foreach ($threat in $threats) {
+            $defenderHistoryOutput += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VGhyZWF0OiA='))) + $($threat.ThreatName) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IHwgRGV0ZWN0ZWQ6IA=='))) + $($threat.DetectionTime))
+        }
+    }
+} catch {
+    $defenderHistoryOutput += ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V0FSTklORzogQ2Fubm90IHJldHJpZXZlIERlZmVuZGVyIGhpc3Rvcnku')))
+}
+
+Write-Section ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('V2luZG93cyBEZWZlbmRlciBIaXN0b3J5'))) $defenderHistoryOutput
+$total9 = ($defenderHistoryOutput | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XihTVUNDRVNTfEZBSUxVUkV8V0FSTklORyk='))) }).Count
+$success9 = ($defenderHistoryOutput | Where-Object { $_ -match ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('XlNVQ0NFU1M='))) }).Count
+Write-StepResult -Success $success9 -Total $total9 -StepNumber 9
+
+Write-Host ''
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) Cyan
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IFdJTkRPV1MgREVGRU5ERVIgTU9OSVRPUklORyBBQ1RJVkU='))) Yellow
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) Cyan
+Write-Host ''
+
+$LogFile = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('QzpcTG9nc1xXaW5kb3dzRGVmZW5kZXJDaGFuZ2VzLmxvZw==')))
+$LogDir = Split-Path $LogFile -Parent
+if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir -Force | Out-Null }
+
+function Write-Log {
+    param([string]$Message)
+    $entry = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('W3swfV0gezF9'))) -f (Get-Date -Format ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('eXl5eS1NTS1kZCBISDptbTpzcw==')))), $Message
+    Add-Content -Path $LogFile -Value $entry -Encoding UTF8
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IA=='))) -NoNewline
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('8J+UjSA='))) -NoNewline -ForegroundColor Yellow
+    Write-Host $Message -ForegroundColor Cyan
+}
+
+function Check-DefenderChanges {
+    try {
+        $mpref = Get-MpPreference -ErrorAction Stop
+        $mpstatus = Get-MpComputerStatus -ErrorAction Stop
+        $rtp = $mpstatus.RealTimeProtectionEnabled
+        $excl = $mpref.ExclusionPath
+        $exclProc = $mpref.ExclusionProcess
+        $exclExt = $mpref.ExclusionExtension
+
+        if ($rtp -ne $script:PrevState.RTP) {
+            Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIENSSVRJQ0FMOiBSZWFsLVRpbWUgUHJvdGVjdGlvbiBjaGFuZ2VkOiA='))) + $($script:PrevState.RTP) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiA='))) + $rtp + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGJ5IA=='))) + $env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlVTRVJOQU1F'))))
+        }
+
+        $addedPaths = $excl | Where-Object { $_ -notin $script:PrevState.ExclPath }
+        $removedPaths = $script:PrevState.ExclPath | Where-Object { $_ -notin $excl }
+        if ($addedPaths) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4p6VIEFMRVJUOiBQYXRoIGV4Y2x1c2lvbihzKSBhZGRlZDog'))) + $($addedPaths -join ', ') + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGJ5IA=='))) + $env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlVTRVJOQU1F')))) }
+        if ($removedPaths) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4p6WIFBhdGggZXhjbHVzaW9uKHMpIHJlbW92ZWQ6IA=='))) + $($removedPaths -join ', ') + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGJ5IA=='))) + $env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlVTRVJOQU1F')))) }
+
+        $addedProc = $exclProc | Where-Object { $_ -notin $script:PrevState.ExclProc }
+        $removedProc = $script:PrevState.ExclProc | Where-Object { $_ -notin $exclProc }
+        if ($addedProc) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4p6VIEFMRVJUOiBQcm9jZXNzIGV4Y2x1c2lvbihzKSBhZGRlZDog'))) + $($addedProc -join ', ') + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGJ5IA=='))) + $env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlVTRVJOQU1F')))) }
+        if ($removedProc) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4p6WIFByb2Nlc3MgZXhjbHVzaW9uKHMpIHJlbW92ZWQ6IA=='))) + $($removedProc -join ', ') + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGJ5IA=='))) + $env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlVTRVJOQU1F')))) }
+
+        $addedExt = $exclExt | Where-Object { $_ -notin $script:PrevState.ExclExt }
+        $removedExt = $script:PrevState.ExclExt | Where-Object { $_ -notin $exclExt }
+        if ($addedExt) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4p6VIEFMRVJUOiBFeHRlbnNpb24gZXhjbHVzaW9uKHMpIGFkZGVkOiA='))) + $($addedExt -join ', ') + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGJ5IA=='))) + $env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlVTRVJOQU1F')))) }
+        if ($removedExt) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4p6WIEV4dGVuc2lvbiBleGNsdXNpb24ocykgcmVtb3ZlZDog'))) + $($removedExt -join ', ') + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGJ5IA=='))) + $env + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OlVTRVJOQU1F')))) }
+
+        if ($mpstatus.BehaviorMonitorEnabled -ne $script:PrevState.BehaviorMonitor) {
+            Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIEJlaGF2aW9yIE1vbml0b3IgY2hhbmdlZDog'))) + $($script:PrevState.BehaviorMonitor) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiA='))) + $($mpstatus.BehaviorMonitorEnabled))
+        }
+        if ($mpstatus.IoavProtectionEnabled -ne $script:PrevState.IoavProtection) {
+            Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIElPQVYgUHJvdGVjdGlvbiBjaGFuZ2VkOiA='))) + $($script:PrevState.IoavProtection) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiA='))) + $($mpstatus.IoavProtectionEnabled))
+        }
+        if ($mpstatus.OnAccessProtectionEnabled -ne $script:PrevState.OnAccessProtection) {
+            Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIE9uLUFjY2VzcyBQcm90ZWN0aW9uIGNoYW5nZWQ6IA=='))) + $($script:PrevState.OnAccessProtection) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiA='))) + $($mpstatus.OnAccessProtectionEnabled))
+        }
+        if ($mpref.DisableRealtimeMonitoring -ne $script:PrevState.DisableRealtimeMonitoring) {
+            Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIENSSVRJQ0FMOiBSZWFsdGltZSBNb25pdG9yaW5nIERpc2FibGVkIHNldHRpbmcgY2hhbmdlZDog'))) + $($script:PrevState.DisableRealtimeMonitoring) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiA='))) + $($mpref.DisableRealtimeMonitoring))
+        }
+        if ($mpref.DisableBehaviorMonitoring -ne $script:PrevState.DisableBehaviorMonitoring) {
+            Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIEJlaGF2aW9yIE1vbml0b3JpbmcgRGlzYWJsZWQgc2V0dGluZyBjaGFuZ2VkOiA='))) + $($script:PrevState.DisableBehaviorMonitoring) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiA='))) + $($mpref.DisableBehaviorMonitoring))
+        }
+
+        $script:PrevState = [PSCustomObject]@{
+            RTP = $rtp
+            ExclPath = $excl
+            ExclProc = $exclProc
+            ExclExt = $exclExt
+            BehaviorMonitor = $mpstatus.BehaviorMonitorEnabled
+            IoavProtection = $mpstatus.IoavProtectionEnabled
+            OnAccessProtection = $mpstatus.OnAccessProtectionEnabled
+            DisableRealtimeMonitoring = $mpref.DisableRealtimeMonitoring
+            DisableBehaviorMonitoring = $mpref.DisableBehaviorMonitoring
+        }
+    }
+    catch {
+        Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4p2MIEVycm9yIGNoZWNraW5nIERlZmVuZGVyOiA='))) + $_)
+    }
+}
+
+try {
+    $mpref = Get-MpPreference -ErrorAction Stop
+    $mpstatus = Get-MpComputerStatus -ErrorAction Stop
+    $rtp = $mpstatus.RealTimeProtectionEnabled
+    $excl = $mpref.ExclusionPath
+    $exclProc = $mpref.ExclusionProcess
+    $exclExt = $mpref.ExclusionExtension
+
+    $script:PrevState = [PSCustomObject]@{
+        RTP = $rtp
+        ExclPath = $excl
+        ExclProc = $exclProc
+        ExclExt = $exclExt
+        BehaviorMonitor = $mpstatus.BehaviorMonitorEnabled
+        IoavProtection = $mpstatus.IoavProtectionEnabled
+        OnAccessProtection = $mpstatus.OnAccessProtectionEnabled
+        DisableRealtimeMonitoring = $mpref.DisableRealtimeMonitoring
+        DisableBehaviorMonitoring = $mpref.DisableBehaviorMonitoring
+    }
+
+    Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TW9uaXRvcmluZyBzdGFydGVkLiBSZWFsLVRpbWUgUHJvdGVjdGlvbiA9IA=='))) + $rtp)
+    if ($excl) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SW5pdGlhbCBQYXRoIEV4Y2x1c2lvbnM6IA=='))) + $($excl -join ', ')) }
+    if ($exclProc) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SW5pdGlhbCBQcm9jZXNzIEV4Y2x1c2lvbnM6IA=='))) + $($exclProc -join ', ')) }
+    if ($exclExt) { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('SW5pdGlhbCBFeHRlbnNpb24gRXhjbHVzaW9uczog'))) + $($exclExt -join ', ')) }
+}
+catch {
+    Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4p2MIEVycm9yIGdldHRpbmcgaW5pdGlhbCBEZWZlbmRlciBzdGF0dXM6IA=='))) + $_)
+}
+
+try {
+    $query = @"
+<QueryList>
+  <Query Id="0" Path="Microsoft-Windows-Windows Defender/Operational">
+    <Select Path="Microsoft-Windows-Windows Defender/Operational">
+      *[System[(EventID=1116 or EventID=1117 or EventID=5001 or EventID=5007 or EventID=5010 or EventID=5012)]]
+    </Select>
+  </Query>
+</QueryList>
+"@
+    $elog = New-Object System.Diagnostics.Eventing.Reader.EventLogQuery(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TWljcm9zb2Z0LVdpbmRvd3MtV2luZG93cyBEZWZlbmRlci9PcGVyYXRpb25hbA=='))),[System.Diagnostics.Eventing.Reader.PathType]::LogName,$query)
+    $watcher = New-Object System.Diagnostics.Eventing.Reader.EventLogWatcher($elog)
+    Register-ObjectEvent -InputObject $watcher -EventName EventRecordWritten -SourceIdentifier DefenderWatcher -Action {
+        $evt = $EventArgs.EventRecord
+        $eventId = $evt.Id
+        $message = $evt.FormatDescription()
+        switch ($eventId) {
+            1116 { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('8J+boe+4jyBEZWZlbmRlciBkZXRlY3RlZCBtYWx3YXJlOiA='))) + $message) }
+            1117 { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIENSSVRJQ0FMOiBEZWZlbmRlciB0b29rIGFjdGlvbiBvbiBtYWx3YXJlOiA='))) + $message) }
+            5001 { Write-Log ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIENSSVRJQ0FMOiBSZWFsLXRpbWUgcHJvdGVjdGlvbiBkaXNhYmxlZCE='))) }
+            5007 { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIERlZmVuZGVyIGNvbmZpZ3VyYXRpb24gY2hhbmdlZDog'))) + $message) }
+            5010 { Write-Log ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIERlZmVuZGVyIHNjYW5uaW5nIGRpc2FibGVkIQ=='))) }
+            5012 { Write-Log ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIENSSVRJQ0FMOiBEZWZlbmRlciB0YW1wZXIgcHJvdGVjdGlvbiBkaXNhYmxlZCE='))) }
+            default { Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('8J+ToiBEZWZlbmRlciBldmVudCA='))) + ${eventId} + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('OiA='))) + $message) }
+        }
+        Check-DefenderChanges
+    } | Out-Null
+    $watcher.Enabled = $true
+    Write-Log ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('RXZlbnQtZHJpdmVuIG1vbml0b3JpbmcgZW5hYmxlZC4gV2F0Y2hpbmcgZm9yIHRocmVhdHMsIHNldHRpbmdzIGNoYW5nZXMsIGFuZCBhbGxvd2VkIHRocmVhdHMu')))
+}
+catch {
+    Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4pqgIEZhaWxlZCB0byByZWdpc3RlciBldmVudCB3YXRjaGVyOiA='))) + $_)
+}
+
+$PeriodicCheckInterval = 10
+Write-Log (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UGVyaW9kaWMgY2hlY2tzIHJ1bm5pbmcgZXZlcnkg'))) + $PeriodicCheckInterval + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IHNlY29uZHMu'))))
+Write-Host ''
+
+$script:MonitoringActive = $true
+$script:MonitoringJob = Start-Job -ScriptBlock {
+    param($Interval)
+    while ($true) {
+        Start-Sleep -Seconds $Interval
+        ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q0hFQ0s=')))
+    }
+} -ArgumentList $PeriodicCheckInterval
+
+Write-Host ''
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) Cyan
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IE1PTklUT1JJTkcgSU5TVFJVQ1RJT05T'))) Yellow
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) Cyan
+Write-Host ''
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDEuIExlYXZlIHRoaXMgd2luZG93IG9wZW4gZHVyaW5nIGdhbWVwbGF5'))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDIuIEFueSBEZWZlbmRlciBjaGFuZ2VzIHdpbGwgYmUgbG9nZ2VkIGFib3ZlIGluIHJlYWwtdGltZQ=='))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDMuIENoZWNrIHRoZSBQcm9jZXNzIEFjdGl2aXR5IE1vbml0b3Igd2luZG93IGZvciBzdXNwaWNpb3VzIHByb2Nlc3Nlcw=='))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDQuIFdoZW4gZmluaXNoZWQsIHByZXNzIEVudGVyIGJlbG93IHRvIHZpZXcgZmluYWwgcmVwb3J0'))) White
+Write-Host ''
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKWuiBQcmVzcyBFbnRlciB3aGVuIHlvdSBoYXZlIGZpbmlzaGVkIHlvdXIgZ2FtZSBzZXNzaW9u'))) Cyan
+Read-Host
+
+Stop-Job $script:MonitoringJob -ErrorAction SilentlyContinue
+Remove-Job $script:MonitoringJob -Force -ErrorAction SilentlyContinue
+
+try {
+    Unregister-Event -SourceIdentifier DefenderWatcher -ErrorAction Stop
+    Write-Log ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('TW9uaXRvcmluZyBzdG9wcGVkIGJ5IHVzZXIu')))
+} catch {}
+
+Write-Host ''
+Write-Host ''
+
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) Cyan
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IEZJTkFMIFNDQU4gUkVQT1JU'))) Green
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkOKVkA=='))) Cyan
+Write-Host ''
+
+$totalChecks = $total1 + $total2 + $total3 + $total4 + $total5 + $total6 + $total7 + $total8 + $total9
+$totalSuccess = $success1 + $success2 + $success3 + $success4 + $success5 + $success6 + $success7 + $success8 + $success9
+$overallSuccess = if ($totalChecks -gt 0) { [math]::Round(($totalSuccess / $totalChecks) * 100, 0) } else { 100 }
+$overallColor = if ($overallSuccess -eq 100) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('R3JlZW4='))) } elseif ($overallSuccess -ge 80) { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('WWVsbG93'))) } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UmVk'))) }
+
+Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IA=='))) -NoNewline
+Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('T1ZFUkFMTCBTRUNVUklUWSBTQ09SRTog'))) -NoNewline -ForegroundColor White
+Write-Host ($overallSuccess + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('JSA=')))) -NoNewline -ForegroundColor $overallColor
+Write-Host (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KA=='))) + $totalSuccess + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Lw=='))) + $totalChecks + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGNoZWNrcyBwYXNzZWQp')))) -ForegroundColor Gray
+Write-Host ''
+
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IExPRyBGSUxFIFNBVkVEOg=='))) Yellow
+Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IA=='))) + $LogFile) White
+Write-Host ''
+
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IE5FWFQgU1RFUFM6'))) Yellow
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDEuIFJldmlldyB0aGUgRGVmZW5kZXIgbW9uaXRvcmluZyBsb2cgYWJvdmU='))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDIuIENoZWNrIHRoZSBQcm9jZXNzIEFjdGl2aXR5IE1vbml0b3Igd2luZG93'))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDMuIFJldmlldyBsb2cgZmlsZSBmb3IgZGV0YWlsZWQgdGltZWxpbmU='))) White
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IDQuIENsb3NlIGFsbCBtb25pdG9yaW5nIHdpbmRvd3M='))) White
+Write-Host ''
+
+Unregister-Event -SourceIdentifier FileCreated -ErrorAction SilentlyContinue
+Unregister-Event -SourceIdentifier FileChanged -ErrorAction SilentlyContinue
+
+# Fill overall score in context entry
+$suspiciousFindings[0].Score = ($overallSuccess + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('JSAo'))) + $totalSuccess + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IC8g'))) + $totalChecks + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KQ=='))))
+
+# ────────────────────────────────────────────────
+#  Send suspicious findings to Discord (only if something bad was found)
+# ────────────────────────────────────────────────
+
+if ($sendToDiscord -and $suspiciousFindings.Count -gt 1) {
+   # ────────────────────────────────────────────────
+#  Send to Discord – fixed version (forces array, better escaping, full error details)
+# ────────────────────────────────────────────────
+
+if ($sendToDiscord -and $suspiciousFindings.Count -gt 1) {
+    Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KA=='))) + $($suspiciousFindings.Count-1) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGl0ZW1zKS4uLg==')))) Yellow
+
+    $embedObj = @{
+        title       = ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q0xEIFQyIFNjYW5uZXIgLSBTdXNwaWNpb3VzIEZpbmRpbmdz')))
+        description = (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KipQQzoqKiA='))) + $($env:COMPUTERNAME) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKAoiAqKlVzZXI6Kiog'))) + $($env:USERNAME) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKAoiBTY29yZTog'))) + $overallSuccess + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('JQ=='))))
+        color       = 16711680
+        timestamp   = (Get-Date).ToUniversalTime().ToString(([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('bw=='))))
+        fields      = @()
+        footer      = @{ text = (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q0xEIFQyIHYyLjAg4oCiIA=='))) + $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) }
+    }
+
+    $grouped = $suspiciousFindings | Group-Object Type | Where-Object { $_.Name -ne ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Q29udGV4dA=='))) }
+
+    foreach ($group in $grouped) {
+        $lines = @()
+        $count = 0
+        foreach ($item in $group.Group) {
+            $count++
+            if ($count -gt 10) { break }
+            $line = if ($item.Path)   { (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4oaSIA=='))) + $($item.Path -replace '\\', '\\')) }
+                    elseif ($item.Key) { (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4oaSIA=='))) + $($item.Key) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ID0gJCg='))) + $item + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('LlZhbHVlIC1yZXBsYWNlICdgJywgJ1xgJyAtcmVwbGFjZSAn'))))([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('LCA=')))\([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Jyk='))) }
+                    elseif ($item.Name){ (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4oaSIA=='))) + $($item.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ICg='))) + $($item.File) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KQ==')))) }
+                    elseif ($item.Threat) { (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4oaSIA=='))) + $($item.Threat) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ICg='))) + $($item.Path) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KQ==')))) }
+                    else { (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('4oaSIA=='))) + $($item.PSObject.Properties.Value -join ' | ')) }
+            $lines += $line
+        }
+        $value = $lines -join ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YG4=')))
+        if ($group.Count -gt 10) { $value += (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YG4uLi4g'))) + $($group.Count - 10) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IG1vcmU=')))) }
+
+        # Cap length to prevent 400
+        if ($value.Length -gt 950) { $value = $value.Substring(0,947) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Li4u'))) }
+
+        if ($value.Trim()) {
+            $embedObj.fields += @{
+                name   = ($($group.Name) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ICg='))) + $($group.Count) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('KQ=='))))
+                value  = (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YGBgYGBg'))) + $value + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YGBgYGBg'))))
+                inline = $false
+            }
+        }
+    }
+
+    # Build payload – embeds MUST be array
+    $payloadHash = @{
+        embeds = @($embedObj)   # ← forced array here
+    }
+
+    # Add fallback content if embed is empty or too risky
+    if ($embedObj.fields.Count -eq 0) {
+        $payloadHash.content = (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('U3VzcGljaW91cyBmaW5kaW5ncyBvbiA='))) + $($env:COMPUTERNAME) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ICg='))) + $($suspiciousFindings.Count-1) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IGl0ZW1zKSAtIFNjb3JlOiA='))) + $overallSuccess + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('JQ=='))))
+    }
+
+    $payload = $payloadHash | ConvertTo-Json -Depth 10 -Compress
+
+    # Debug preview (safe length)
+    $preview = if ($payload.Length -gt 300) { $payload.Substring(0,300) + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Li4u'))) } else { $payload }
+    Write-Host ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UGF5bG9hZCBwcmV2aWV3Og=='))) -ForegroundColor DarkGray
+    Write-Host $preview -ForegroundColor DarkGray
+
+    try {
+        $response = Invoke-RestMethod -Uri $discordWebhook -Method Post -Body $payload -ContentType ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YXBwbGljYXRpb24vanNvbg=='))) -TimeoutSec 25 -ErrorAction Stop
+        Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBTdGVwcyBkb25lIHN1Y2Nlc3NmdWxseSE='))) Green
+    }
+    catch [System.Net.WebException] {
+        $ex = $_.Exception
+        $statusCode = if ($ex.Response) { $ex.Response.StatusCode } else { ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('VW5rbm93bg=='))) }
+        $responseBody = ''
+        if ($ex.Response) {
+            $reader = New-Object System.IO.StreamReader($ex.Response.GetResponseStream())
+            $responseBody = $reader.ReadToEnd()
+            $reader.Close()
+        }
+        Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBEaXNjb3JkIHNlbmQgRkFJTEVEIC0gU3RhdHVzOiA='))) + $statusCode) Red
+        Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ICAgTWVzc2FnZTog'))) + $($ex.Message)) Red
+        if ($responseBody) {
+            Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('ICAgUmVzcG9uc2UgYm9keTog'))) + $responseBody) Red
+        }
+    }
+    catch {
+        Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IOKGkiBVbmV4cGVjdGVkIGVycm9yOiA='))) + $($_.Exception.Message)) Red
+    }
+}
+else {
+    Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('Tm8gc3VzcGljaW91cyBmaW5kaW5ncyDihpIgbm8gcmVwb3J0IHNlbnQu'))) Cyan
+}
+
+}
+
+Wait-ForEnter -Message ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('UHJlc3MgRW50ZXIgdG8gRXhpdA==')))
+
+Clear-Host
+Write-ColoredLine ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YG4gVGhhbmsgeW91IGZvciB1c2luZyBDTEQgVDIgUG9saWN5IFNjYW5uZXJgbg=='))) Cyan
+Write-ColoredLine (([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('IExvZyBzYXZlZCB0bzog'))) + $LogFile + ([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('YG4=')))) Gray
+exit
+
